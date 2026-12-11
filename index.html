@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFL Contract Survival Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a cap sheet. Inputs on the left like a contract ledger, the survival read-out on the right, evidence below. */
+:root{
+  --bg:#eef1f0; --surface:#fbfcfb; --sunk:#e4e9e7; --ink:#13201c; --ink2:#4a5753; --ink3:#5a6662; --line:#cfd7d4; --edge:#7a8682;
+  --accent:#0f5c4d; --accent-ink:#ffffff; --accent-soft:#d9e9e4;
+  --s1:#2a78d6; --s2:#d95926; --s3:#12875c; --base:#6b7773;
+  --warn-bg:#fdf0d2; --warn-ink:#6b4a00; --bad:#c2372f; --good:#1f7a4f;
+  --display:"Archivo","Arial Narrow",Arial,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#101614; --surface:#18201d; --sunk:#222c28; --ink:#eaf0ed; --ink2:#b3beba; --ink3:#8b9692; --line:#34403c; --edge:#75817d;
+    --accent:#58c2a8; --accent-ink:#0b1513; --accent-soft:#1f3a33;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --base:#8b9692;
+    --warn-bg:#3a2f12; --warn-ink:#f2d58a; --bad:#ee7a72; --good:#5fcf9a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101614; --surface:#18201d; --sunk:#222c28; --ink:#eaf0ed; --ink2:#b3beba; --ink3:#8b9692; --line:#34403c; --edge:#75817d;
+  --accent:#58c2a8; --accent-ink:#0b1513; --accent-soft:#1f3a33;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --base:#8b9692;
+  --warn-bg:#3a2f12; --warn-ink:#f2d58a; --bad:#ee7a72; --good:#5fcf9a;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--display);font-stretch:85%;text-wrap:balance;margin:0;letter-spacing:.005em}
+h1{font-size:30px;font-weight:800;line-height:1.1}
+h2{font-size:22px;font-weight:700}
+h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink2)}
+p{margin:0}
+a{color:var(--accent)}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 20px 56px;display:flex;flex-direction:column;gap:20px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:14px}
+header.top p{color:var(--ink2);max-width:62ch;margin-top:6px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{font-family:var(--display);font-stretch:85%;font-weight:600;text-decoration:none;color:var(--ink);padding:6px 12px;border:1px solid var(--edge);border-radius:4px;background:var(--surface)}
+nav a:hover{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+fieldset+fieldset{border-top:1px solid var(--line);padding-top:14px}
+legend{padding:0;margin-bottom:8px;font-family:var(--display);font-stretch:85%;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink2)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f.wide{grid-column:1/-1}
+label,.lab{font-size:13px;color:var(--ink2);line-height:1.3}
+input,select,button{font:inherit;color:inherit}
+input[type=number],input[type=text],input[type=search],select{width:100%;background:var(--bg);border:1px solid var(--edge);border-radius:4px;padding:6px 8px;min-height:34px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.src{font-size:12.5px;color:var(--ink2);line-height:1.4;border-left:3px solid var(--accent);padding:2px 0 2px 10px}
+.fill{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--ink2)}
+.fill button{min-height:30px;padding:3px 10px;font-size:13px}
+.hint{font-size:12.5px;color:var(--ink3);line-height:1.35}
+button{cursor:pointer;border:1px solid var(--edge);background:var(--surface);border-radius:4px;padding:6px 12px;min-height:34px;font-weight:500}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.seg{display:flex;gap:0;border:1px solid var(--edge);border-radius:4px;overflow:hidden;width:max-content;max-width:100%}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--edge);background:var(--bg);min-width:42px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink);min-height:34px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+::placeholder{color:var(--ink3);opacity:1}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:8px;top:-60px;background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:4px;z-index:10;font-weight:600}
+.skip:focus{top:8px}
+.seg button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+th[scope=row]{text-align:left;font-size:inherit;font-weight:400;color:inherit;white-space:nowrap}
+.scroll:focus-visible,svg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12.5px;font-weight:600;color:var(--ink2);vertical-align:bottom;white-space:normal;line-height:1.25}
+.scroll{overflow-x:auto}
+.ledger td{padding:4px 4px;border:0}
+.ledger th{border:0;padding:2px 4px}
+.ledger td:first-child{font-family:var(--display);font-weight:700;padding-right:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .big{font-family:var(--display);font-stretch:85%;font-size:32px;font-weight:800;line-height:1.1}
+.tile .sub{font-size:12.5px;color:var(--ink2)}
+.note{background:var(--sunk);border-radius:4px;padding:8px 12px;font-size:13.5px;color:var(--ink2)}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:4px;padding:8px 12px;font-size:13.5px}
+.warn ul{margin:4px 0 0;padding-left:18px}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:18px;height:0;border-top:3px solid var(--c);display:inline-block}
+.sw.dash{border-top-style:dashed;border-top-width:2px}
+.chartbox{position:relative}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--body);font-size:12px;fill:var(--ink2)}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.16);min-width:190px;display:none;z-index:2}
+.tip b{font-family:var(--display)}
+.tip div{display:flex;justify-content:space-between;gap:14px}
+.hbar{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--s2);vertical-align:middle;margin-right:6px}
+.drv{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr) 110px;gap:6px 10px;align-items:center;font-size:13.5px}
+.drv .track{position:relative;height:14px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}
+.drv .bar{position:absolute;top:2px;height:10px}
+.drv .up{background:var(--s2);border-radius:0 4px 4px 0}
+.drv .down{background:var(--s1);border-radius:4px 0 0 4px}
+.drv .val{color:var(--ink2);font-size:12.5px;text-align:right}
+.prose{max-width:72ch;display:flex;flex-direction:column;gap:10px}
+.prose ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px}
+.cols>*{min-width:0}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--ink)}
+code{font-size:13px;background:var(--sunk);padding:1px 5px;border-radius:3px}
+#status{padding:40px 0;color:var(--ink2)}
+@media (prefers-reduced-motion:no-preference){.drv .bar{transition:width .15s,left .15s}}
+</style>
+</head>
+<body>
+<a class="skip" href="#results">Skip to results</a>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>NFL Contract Survival Lab</h1>
+      <p>Estimate the chance a veteran keeps the full terms of his contract through each year, from 961 multi-year deals signed 2011 to 2018 and hand-collected from Spotrac. Change any input and the estimates update.</p>
+    </div>
+    <nav aria-label="Sections"><a href="#estimate">Estimate</a><a href="#evidence">Model check</a><a href="#method">Method and data</a></nav>
+  </header>
+  <main id="main">
+  <div id="status" role="status">Loading the model…</div>
+  <div class="vh" role="status" aria-live="polite" id="live"></div>
+
+  <div class="grid" id="estimate" hidden>
+    <!-- ================= inputs ================= -->
+    <form class="panel" id="inputs" autocomplete="off" aria-labelledby="inputs-h">
+      <h2 class="vh" id="inputs-h">Inputs</h2>
+      <fieldset>
+        <legend>Start from a real contract</legend>
+        <div class="f wide">
+          <label for="pick">Choose one of 20 example contracts from the data</label>
+          <select id="pick"></select>
+        </div>
+        <div class="hint" id="loaded" role="status"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Player</legend>
+        <div class="fields">
+          <div class="f wide"><label for="grp">Position group</label><select id="grp"></select></div>
+          <div class="f"><label for="age">Age at signing</label><input type="number" id="age" min="20" max="45" step="1"></div>
+          <div class="f"><label for="exp">Seasons of experience</label><input type="number" id="exp" min="0" max="25" step="1"></div>
+          <div class="f wide"><label for="draft">Draft position</label><select id="draft"></select></div>
+        </div>
+        <div class="src">Find it: the player's page on <a href="https://www.pro-football-reference.com/players/" target="_blank" rel="noopener" >Pro Football Reference<span class="vh"> (opens in a new tab)</span></a> gives age by season, seasons played and draft pick. Experience is the number of NFL seasons before this contract.</div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Track record</legend>
+        <div class="fields">
+          <div class="f"><label for="av_prior">Approximate Value, prior season</label><input type="number" id="av_prior" min="0" max="25" step="1"></div>
+          <div class="f"><label for="av_lt">Approximate Value, long term</label><input type="number" id="av_lt" min="0" max="25" step="0.1"></div>
+          <div class="f"><label for="app_prior">Games played, prior season (%)</label><input type="number" id="app_prior" min="0" max="100" step="1"></div>
+          <div class="f"><label for="app_lt">Games played, long term (%)</label><input type="number" id="app_lt" min="0" max="100" step="1"></div>
+          <div class="f"><label for="gs_prior">Games started, prior season (%)</label><input type="number" id="gs_prior" min="0" max="100" step="1"></div>
+          <div class="f"><label for="gs_lt">Games started, long term (%)</label><input type="number" id="gs_lt" min="0" max="100" step="1"></div>
+        </div>
+        <div class="hint">Percent of the team's games. A 17-game season with 12 starts is 71%. Long-term values (the file's <code>_lt</code> columns) cover the seasons before the most recent one.</div>
+        <div class="src">Find it: the season table on the player's <a href="https://www.pro-football-reference.com/players/" target="_blank" rel="noopener" >Pro Football Reference<span class="vh"> (opens in a new tab)</span></a> page has G (games), GS (starts) and AV for every season. <a href="https://www.pro-football-reference.com/about/approximate_value.htm" target="_blank" rel="noopener" >How AV is built<span class="vh"> (opens in a new tab)</span></a>.</div>
+        <div class="fill" role="group" aria-label="Fill track record from the data"><span>Can't find a value? Fill all six from the data for this position:</span><button type="button" data-tr="0">Low</button><button type="button" data-tr="1">Typical</button><button type="button" data-tr="2">High</button></div>
+        <div class="hint" id="trnote">Low, typical and high are the 25th, 50th and 75th percentile of each input among contracts for the chosen position group.</div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Signing context</legend>
+        <div class="fields">
+          <label class="check"><input type="checkbox" id="new_tm"> Signing with a new team</label>
+          <label class="check"><input type="checkbox" id="new_hc"> Team has a new head coach</label>
+          <div class="f"><label for="prior_pct">Team win %, prior season</label><input type="number" id="prior_pct" min="0" max="100" step="1"></div>
+          <div class="f"><label for="from_start">Days into free agency at signing</label><input type="number" id="from_start" min="-40" max="200" step="1"></div>
+          <div class="f"><label for="sal_cap">League salary cap in the signing year ($M)</label><input type="number" id="sal_cap" min="100" max="400" step="0.001"></div>
+          <div class="f"><label for="capyear">Or pick the season</label><select id="capyear"></select></div>
+        </div>
+        <div class="src">Find it: team record and head coach are on each team's season page at <a href="https://www.pro-football-reference.com/teams/" target="_blank" rel="noopener" >Pro Football Reference<span class="vh"> (opens in a new tab)</span></a>. Count days from the start of the league year in March to the signing date; a deal agreed before it opens is 0. Caps by season are listed on <a href="https://www.nfl.com/news/nfl-salary-cap" target="_blank" rel="noopener" >NFL.com<span class="vh"> (opens in a new tab)</span></a>.</div>
+        <div class="fill"><span>Unknown? Fill win % and signing day with the data median:</span><button type="button" id="ctxfill">Typical</button></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Contract offer</legend>
+        <div class="f"><span class="lab">Contract length (years)</span>
+          <div class="seg" id="yrs" role="group" aria-label="Contract length"></div></div>
+        <div class="scroll">
+        <table class="ledger" aria-label="Contract by year, in millions of dollars">
+          <thead><tr><th scope="col"><span class="vh">Contract year</span></th><th scope="col">Cap hit ($M)</th><th scope="col">Dead money if released ($M)</th></tr></thead>
+          <tbody id="ledger"></tbody>
+        </table>
+        </div>
+        <div class="f"><label for="bonus">Signing bonus, total ($M)</label><input type="number" id="bonus" min="0" step="0.001"></div>
+        <div class="note" id="derived"></div>
+        <div class="src">Find it: the contract table on a player's <a href="https://overthecap.com/" target="_blank" rel="noopener" >Over the Cap<span class="vh"> (opens in a new tab)</span></a> page lists each year's cap number and dead money. <a href="https://www.spotrac.com/nfl/" target="_blank" rel="noopener" >Spotrac<span class="vh"> (opens in a new tab)</span></a> shows the current year free and later years to subscribers. For an offer that is not yet signed, use the terms you have and one of the builders below.</div>
+        <details open>
+          <summary style="cursor:pointer;font-weight:500">Only have headline terms? Build the table</summary>
+          <div class="fields" style="margin-top:10px">
+            <div class="f"><label for="qb_total">Total value ($M)</label><input type="number" id="qb_total" min="0" step="0.1"></div>
+            <div class="f"><label for="qb_bonus">Signing bonus ($M)</label><input type="number" id="qb_bonus" min="0" step="0.1"></div>
+            <div class="f wide"><label for="qb_g">Salary guaranteed through year</label>
+              <select id="qb_g"></select></div>
+            <div class="f wide"><button type="button" id="qb_go">Fill from these terms</button></div>
+            <div class="f wide"><button type="button" id="qb_typ">Fill with the typical shape in the data</button></div>
+          </div>
+          <div class="hint" style="margin-top:8px"><b>From these terms</b> is an accounting sketch: equal salaries, bonus prorated evenly, dead money equal to the unamortised bonus plus salary still guaranteed. <b>Typical shape</b> needs only the total value: it spreads it across years the way the median contract of this length in the data did, with that contract's median dead money in each year. <span id="shapenote"></span> Edit any cell afterwards.</div>
+        </details>
+      </fieldset>
+    </form>
+
+    <!-- ================= results ================= -->
+    <div class="stack" id="results" tabindex="-1">
+      <h2 class="vh">Results summary</h2>
+      <div class="tiles" id="tiles"></div>
+      <div id="warnings"></div>
+
+      <section class="panel">
+        <div class="row" style="justify-content:space-between">
+          <h2>Chance of still holding the full contract</h2>
+          <div class="row"><button type="button" id="pin">Pin this scenario to compare</button><button type="button" id="unpin" hidden>Remove pin</button></div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="chartbox"><svg id="chart" viewBox="0 0 720 320" role="img" tabindex="0" aria-labelledby="chartdesc" aria-describedby="charthelp"></svg><div class="tip" id="tip"></div></div>
+        <p class="vh" id="chartdesc"></p>
+        <p class="hint" id="charthelp">The table below gives every value in the chart. With the chart focused, press the left and right arrow keys to read each year and Escape to close the read-out.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Estimates by contract year"><table id="yeartable"></table></div>
+        <div class="row"><button type="button" id="copy">Copy table</button><span class="hint" id="copied" role="status"></span></div>
+        <div class="hint">A terminal event means the player did not earn the full baseline value of that season: he was released or the deal was renegotiated to lower terms. Risk in year is the chance of that happening during the league year, given he started it on the original terms. The range is a 90% bootstrap interval for the logistic model (300 resamples of players). Historical average is the simple terminal-event rate for contracts of the same length, with no player or money inputs.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Risk-adjusted value</h2>
+        <div id="value"></div>
+      </section>
+
+      <section class="panel">
+        <div class="row" style="justify-content:space-between"><h2>What moves the estimate</h2>
+          <div class="row"><span class="lab">Contract year</span><div class="seg" id="drvyear" role="group" aria-label="Year for drivers"></div></div></div>
+        <div class="legend"><span><i class="sw" style="--c:var(--s2)"></i>raises risk of a terminal event</span><span><i class="sw" style="--c:var(--s1)"></i>lowers risk of a terminal event</span></div>
+        <div class="drv" id="drivers" role="group" aria-label="Contribution of each input group to the risk estimate"></div>
+        <div class="hint">Each bar is that group of inputs' contribution to the logistic model's terminal-event risk for the chosen year, compared with the average contract-year in the data. Values are changes in log-odds. They describe associations in past contracts, not causes.</div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" id="evidence" hidden>
+    <h2>Model check</h2>
+    <div class="prose"><p>Every number here comes from 5-fold cross-validation repeated 5 times. All contracts of the same player are held out together, so each prediction is for a player the model did not see.</p></div>
+    <div class="cols">
+      <div class="stack" style="gap:8px"><h3>Accuracy by contract year</h3><div class="scroll" tabindex="0" role="region" aria-label="Accuracy by contract year"><table id="cvtable"></table></div>
+        <div class="hint">Brier score: average squared gap between predicted probability and what happened; lower is better. AUC: chance the model ranks a survivor above a non-survivor; 0.50 is a coin flip.</div></div>
+      <div class="stack" style="gap:8px"><h3>Calibration of the logistic model</h3><div class="scroll" tabindex="0" role="region" aria-label="Calibration of the logistic model"><table id="caltable"></table></div>
+        <div class="hint">Contracts sorted into fifths by predicted survival. A calibrated model has predicted close to observed in each fifth.</div></div>
+    </div>
+    <div class="stack" style="gap:8px"><h3>Logistic model coefficients</h3><div class="scroll" tabindex="0" role="region" aria-label="Logistic model coefficients"><table id="coeftable"></table></div>
+      <div class="hint">Odds ratio above 1 means higher odds of a terminal event in a given contract year, holding the other inputs fixed. The 90% interval is from the bootstrap. Money inputs overlap heavily, so read them together.</div></div>
+  </section>
+
+  <section class="panel" id="method" hidden>
+    <h2>Method and data</h2>
+    <div class="cols">
+      <div class="prose">
+        <h3>What is modelled</h3>
+        <p>Each contract is split into contract-years. A player is at risk in year <i>k</i> if he completed year <i>k</i>−1 (<code>YRS_MET</code>). The outcome is a terminal event in that year (<code>event</code> = 1 and <code>YRS_MET</code> = <i>k</i>−1): the player did not earn the full baseline value of that season, because he was released or the deal was renegotiated to lower terms. Survival through year <i>k</i> is the product of one minus each year's terminal-event risk. Every input is known on the signing date, including the scheduled cap hit and dead money for future years.</p>
+        <h3>Two models</h3>
+        <ul>
+          <li><b>Logistic hazard model.</b> A discrete-time survival model: logistic regression on contract-years with a separate baseline for each year and a mild ridge penalty. Year-specific cap hit and dead money let a contract's risk profile change from year to year.</li>
+          <li><b>Gradient-boosted trees.</b> 100 depth-3 trees on the same contract-years with contract year as an input. It assumes neither proportional hazards nor linear effects.</li>
+        </ul>
+        <p>Both beat the historical average and are close to each other out of sample. Where they disagree for a scenario, treat the gap as model uncertainty.</p>
+        <h3>Risk-adjusted value</h3>
+        <p>If the contract ends before year <i>j</i> is paid, the player is credited with the cap hits of earlier years plus year <i>j</i>'s dead money. Completing the deal earns the full total. Expected value weights those amounts by the model's probabilities. It is a cap-accounting approximation and a conservative one: it treats every terminal event as a release, although a player whose deal is renegotiated down still earns something afterwards, players released during a season earn part of that year's salary, and cash timing differs from cap charges.</p>
+      </div>
+      <div class="prose">
+        <h3>Limits</h3>
+        <ul>
+          <li>The sample is veterans with at least four seasons of experience signing deals of two or more years between 2011 and 2018. Rookie deals, one-year deals and later seasons are outside it.</li>
+          <li>Money is measured as a share of the signing-year cap. Using today's cap assumes teams behave as they did in 2011 to 2018.</li>
+          <li>Years 4 and 5 rest on 141 and 41 contract-years. Estimates there are imprecise, and the accuracy table shows it. Year 6 and beyond are not modelled.</li>
+          <li>Position effects are small and uncertain, apart from kickers, punters and long snappers, who are pooled as specialists (34 contracts).</li>
+          <li>Discrimination is moderate. The model sorts contracts into higher and lower risk better than chance, yet much of what decides a release or a pay cut is not in the file.</li>
+        </ul>
+        <h3>Data handling</h3>
+        <ul>
+          <li>Nothing was added to the uploaded file. Dollar strings were parsed and shares of the cap recomputed from them.</li>
+          <li>One contract was left out: Cary Williams (2013), whose year-2 dead money is recorded as $333,333,334.</li>
+          <li>Total value is the sum of yearly cap hits. Three contracts differ from the <code>DOLLARS</code> column (London Fletcher 2012, Josh Morgan 2012, Mike Glennon 2018).</li>
+          <li>Twelve 6 and 7-year contracts inform years 1 to 5 only.</li>
+          <li>Draft position uses the file's ten <code>DRAFT_POS</code> bands in order.</li>
+          <li>The page includes 20 example contracts chosen to vary by position, length, age and outcome. The full data set is not published with it.</li>
+        </ul>
+        <h3>Using it for a current player</h3>
+        <ul>
+          <li>A check on one 2026 signing found every input on free public pages: age, draft pick, games, starts and AV on Pro Football Reference, team record and coach on its team pages, the cap on NFL.com, and the contract on Over the Cap and Spotrac. Spotrac's free view showed only the first contract year.</li>
+          <li>Seasons now have 17 games. Enter games and starts as a percent of the team's games. Pro Football Reference scales AV to a 16-game season.</li>
+          <li>The Low, Typical and High buttons and the typical contract shape come from the 2011 to 2018 sample. They are placeholders for missing inputs. Say which inputs were filled this way when you report an estimate.</li>
+          <li>Caps for 2019 onward in the season list come from NFL.com, not from the data file.</li>
+        </ul>
+        <h3>Accessibility</h3>
+        <ul>
+          <li>Built to WCAG 2.1 Level AA. Every control has a label and works from the keyboard, results are announced to screen readers when inputs change, and each chart value also appears in a table.</li>
+          <li>Text, controls and chart marks meet the contrast minimums in light and dark themes. The page reflows at 320 pixels wide and at 200% zoom.</li>
+          <li>Links to outside sites open in a new tab. Those sites are not covered by this statement.</li>
+        </ul>
+        <h3>Reproducibility</h3>
+        <p id="repro"></p>
+      </div>
+    </div>
+  </section>
+  </main>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+'use strict';
+var ready=false, M, C, P, sc, pinned=null, loadedFrom=null, drvK=2, filled={};
+var $=function(id){return document.getElementById(id);};
+var POS={DB:'Defensive back (CB, S)',DE:'Defensive end',DT:'Defensive tackle',FB:'Fullback',IOL:'Interior offensive line (G, C)',LB:'Linebacker',QB:'Quarterback',RB:'Running back',ST:'Specialist (K, P, LS)',T:'Offensive tackle',TE:'Tight end',WR:'Wide receiver'};
+var DRAFT={T10:'Round 1, picks 1 to 10',LATE1:'Round 1, picks 11 to 32',EARLY2:'Round 2, early (picks 33 to 42)',LATE2:'Round 2, late (pick 43 on)',THIRD:'Round 3',FOURTH:'Round 4',FIFTH:'Round 5',SIXTH:'Round 6',SEVENTH:'Round 7',UD:'Undrafted'};
+var FLAB={age:'Age',exp:'Experience',av_prior:'Approximate Value, prior season',av_lt:'Approximate Value, long term',app_prior:'Games played, prior season',app_lt:'Games played, long term',gs_prior:'Games started, prior season',gs_lt:'Games started, long term',prior_pct:'Team win %',late_sign:'Days into free agency',aav_pct:'Average annual value as % of cap',bonus_share:'Signing bonus as share of total',gtd_share:'Dead money in year 1 as share of total',cap_k:'Cap hit as % of cap',dead_k:'Dead money as % of cap',dead_ratio_k:'Dead money ÷ cap hit',draft_ord:'Draft position',new_tm:'New team',new_hc:'New head coach',yrs:'Contract length'};
+var UNIT={age:'per year older',exp:'per season',draft_ord:'per band later',av_prior:'per AV point',av_lt:'per AV point',app_prior:'0% to 100% of games',app_lt:'0% to 100% of games',gs_prior:'0% to 100% of games',gs_lt:'0% to 100% of games',new_tm:'yes vs no',new_hc:'yes vs no',prior_pct:'0% to 100% wins',late_sign:'per log-day',yrs:'per extra year',aav_pct:'per 1% of cap',bonus_share:'0% to 100% of total',gtd_share:'0% to 100% of total',cap_k:'per 1% of cap',dead_k:'per 1% of cap',dead_ratio_k:'per 1.0 of ratio',k2:'year 2 vs year 1',k3:'year 3 vs year 1',k4:'year 4 vs year 1',k5:'year 5 vs year 1'};
+var GROUPS=[['Contract structure in this year',['cap_k','dead_k','dead_ratio_k']],['Contract size, length and guarantees',['aav_pct','bonus_share','gtd_share','yrs']],['Track record',['av_prior','av_lt','app_prior','app_lt','gs_prior','gs_lt']],['Age and experience',['age','exp']],['Position',['position']],['Draft position',['draft_ord']],['Team context',['new_tm','new_hc','prior_pct']],['Signing date',['late_sign']]];
+function pct(x,d){return (100*x).toFixed(d||0)+'%';}
+function money(x){var a=Math.abs(x)/1e6;return (x<0?'−':'')+'$'+a.toFixed(a<10?2:1)+'M';}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function num(id,fb){var v=parseFloat($(id).value);return isFinite(v)?v:fb;}
+
+/* ---------- state <-> form ---------- */
+function fromContract(c){
+  return {grp:c.grp,age:c.age,exp:c.exp,draft:c.draft,av_prior:c.av_prior,av_lt:c.av_lt,app_prior:c.app_prior,app_lt:c.app_lt,gs_prior:c.gs_prior,gs_lt:c.gs_lt,
+    new_tm:c.new_tm,new_hc:c.new_hc,prior_pct:c.prior_pct,from_start:c.from_start,sal_cap:c.sal_cap,yrs:c.yrs,cap:c.cap.slice(),dead:c.dead.slice(),bonus:c.bonus};
+}
+function writeForm(){
+  $('grp').value=sc.grp;$('age').value=sc.age;$('exp').value=sc.exp;$('draft').value=sc.draft;
+  $('av_prior').value=sc.av_prior;$('av_lt').value=+sc.av_lt.toFixed(2);
+  ['app_prior','app_lt','gs_prior','gs_lt','prior_pct'].forEach(function(k){$(k).value=+(100*sc[k]).toFixed(1);});
+  $('new_tm').checked=!!sc.new_tm;$('new_hc').checked=!!sc.new_hc;$('from_start').value=sc.from_start;
+  $('sal_cap').value=+(sc.sal_cap/1e6).toFixed(3);$('bonus').value=+(sc.bonus/1e6).toFixed(3);
+  buildLedger();
+  $('qb_total').value=+(sc.cap.reduce(function(a,b){return a+b;},0)/1e6).toFixed(2);$('qb_bonus').value=+(sc.bonus/1e6).toFixed(2);
+}
+function buildLedger(){
+  var h='';for(var k=1;k<=sc.yrs;k++)h+='<tr><th scope="row"><abbr title="Year '+k+'" style="text-decoration:none;font-family:var(--display);font-weight:700">Y'+k+'</abbr></th><td><input type="number" id="cap'+k+'" aria-label="Year '+k+' cap hit, millions of dollars" min="0" step="0.001" value="'+(+(sc.cap[k-1]/1e6).toFixed(3))+'"></td><td><input type="number" id="dead'+k+'" aria-label="Year '+k+' dead money if released, millions of dollars" min="0" step="0.001" value="'+(+(sc.dead[k-1]/1e6).toFixed(3))+'"></td></tr>';
+  $('ledger').innerHTML=h;
+  [].forEach.call($('yrs').children,function(b){b.setAttribute('aria-pressed',String(+b.dataset.y===sc.yrs));});
+  var g='';for(var j=0;j<=sc.yrs;j++)g+='<option value="'+j+'">'+(j===0?'None beyond the bonus':'Year '+j)+'</option>';
+  var old=$('qb_g').value;$('qb_g').innerHTML=g;$('qb_g').value=(old!==''&&+old<=sc.yrs)?old:'1';
+  if(drvK>sc.yrs)drvK=sc.yrs;
+  var d='';for(var q=1;q<=sc.yrs;q++)d+='<button type="button" data-k="'+q+'" aria-pressed="'+(q===drvK)+'">'+q+'</button>';$('drvyear').innerHTML=d;
+}
+function readForm(){
+  sc.grp=$('grp').value;sc.draft=$('draft').value;
+  sc.age=num('age',sc.age);sc.exp=num('exp',sc.exp);sc.av_prior=num('av_prior',sc.av_prior);sc.av_lt=num('av_lt',sc.av_lt);
+  ['app_prior','app_lt','gs_prior','gs_lt','prior_pct'].forEach(function(k){sc[k]=Math.min(100,Math.max(0,num(k,100*sc[k])))/100;});
+  sc.new_tm=$('new_tm').checked?1:0;sc.new_hc=$('new_hc').checked?1:0;sc.from_start=num('from_start',sc.from_start);
+  sc.sal_cap=Math.max(1,num('sal_cap',sc.sal_cap/1e6))*1e6;sc.bonus=Math.max(0,num('bonus',sc.bonus/1e6))*1e6;
+  for(var k=1;k<=sc.yrs;k++){sc.cap[k-1]=Math.max(0.001,num('cap'+k,sc.cap[k-1]/1e6))*1e6;sc.dead[k-1]=Math.max(0,num('dead'+k,sc.dead[k-1]/1e6))*1e6;}
+}
+function setYears(n){
+  var lastC=sc.cap[sc.cap.length-1];
+  while(sc.cap.length<n){sc.cap.push(lastC);sc.dead.push(0);}
+  sc.cap.length=n;sc.dead.length=n;sc.yrs=n;buildLedger();
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  var p=Engine.predict(M,sc),Y=p.years,n=p.n,last=Y[n-1];
+  var tot=p.total,expYears=Y.reduce(function(a,y){return a+y.sLogit;},0);
+  $('derived').innerHTML='Total value <b>'+money(tot)+'</b> · average per year <b>'+money(tot/sc.yrs)+'</b> ('+(100*tot/sc.yrs/sc.sal_cap).toFixed(2)+'% of cap)';
+  $('tiles').innerHTML=
+    tile(pct(last.sLogit),'Chance of completing all '+n+' years','90% range '+pct(last.lo)+' to '+pct(last.hi))+
+    tile(expYears.toFixed(1)+' of '+n,'Expected years completed','sum of yearly survival chances')+
+    tile(money(p.evLogit),'Risk-adjusted value','of '+money(tot)+' headline · '+pct(p.evLogit/tot)+' expected')+
+    tile(pct(last.sGbm),'Second opinion: boosted trees','chance of completing all '+n+' years');
+  renderWarnings(Y);renderChart(Y);renderTable(Y);renderValue(p);renderDrivers();
+  var nw=$('warnings').querySelectorAll('li').length;
+  if(ready)announce('Results updated. Chance of completing all '+n+' years: '+pct(last.sLogit)+', range '+pct(last.lo)+' to '+pct(last.hi)+'. Risk-adjusted value '+money(p.evLogit)+' of '+money(tot)+'.'+(nw?' '+nw+' input warning'+(nw>1?'s':'')+'.':''));
+  if(!loadedFrom)$('pick').value='';
+  $('loaded').innerHTML=loadedFrom?('Loaded: <b>'+esc(loadedFrom.name)+'</b>, '+loadedFrom.year+' '+esc(loadedFrom.team)+', '+esc(loadedFrom.pos)+', '+loadedFrom.yrs+' years. '+
+    (loadedFrom.event?'He completed '+loadedFrom.met+' of '+loadedFrom.yrs+' years on the original terms before a terminal event (a release or a renegotiation to lower terms).':'He completed all '+loadedFrom.yrs+' years on the original terms.')+' This contract was used to fit the model, so it is an illustration, not a test. Editing any input turns it into your own scenario.'):
+    'Inputs edited. This is your own scenario.'+(Object.keys(filled).length?' Filled from the data, not from the player: <b>'+Object.keys(filled).join(', ')+'</b>.':'');
+  var sh=P.shape[sc.yrs];$('shapenote').textContent='Based on '+sh.n+' contracts of '+sc.yrs+' years.';
+  var t=P.track[sc.grp];$('trnote').textContent='Low, typical and high are the 25th, 50th and 75th percentile of each input among the '+t.n+' contracts for this position group in the data.';
+}
+var sayT;function say(m){$('live').textContent='';setTimeout(function(){$('live').textContent=m;},30);}
+function announce(m){clearTimeout(sayT);sayT=setTimeout(function(){say(m);},900);}
+function tile(big,label,sub){return '<div class="tile"><span class="sub">'+label+'</span><span class="big">'+big+'</span><span class="sub">'+sub+'</span></div>';}
+function renderWarnings(Y){
+  var out=[],seen={};
+  Y.forEach(function(y){Object.keys(M.ranges).forEach(function(f){var r=M.ranges[f],v=y.feat[f];
+    if((v<r.min-1e-9||v>r.max+1e-9)&&!seen[f]){seen[f]=1;var isK=/_k$/.test(f);
+      out.push(FLAB[f]+(isK?' in year '+y.k:'')+' is '+fmtFeat(f,v)+'; the data span '+fmtFeat(f,r.min)+' to '+fmtFeat(f,r.max)+'.');}});});
+  if(sc.exp<4)out.push('Every player in the data had at least 4 seasons of experience.');
+  if(M.pos_n[sc.grp]<40)out.push('Only '+M.pos_n[sc.grp]+' contracts in the data are for this position group.');
+  var dec=false;for(var i=1;i<sc.dead.length;i++)if(sc.dead[i]>sc.dead[i-1]+1)dec=true;
+  if(dec)out.push('Dead money rises from one year to the next, which is unusual. Check the table.');
+  $('warnings').innerHTML=out.length?'<div class="warn" role="group" aria-label="Input warnings"><b>Outside the data.</b> The model is extrapolating here, so treat the estimate with extra caution.<ul><li>'+out.join('</li><li>')+'</li></ul></div>':'';
+}
+function fmtFeat(f,v){
+  if(f==='late_sign')return Math.round(Math.expm1(v))+' days';
+  if(/pct$|_k$/.test(f)&&f!=='dead_ratio_k'&&f!=='prior_pct')return v.toFixed(2)+'%';
+  if(/share|app_|gs_|prior_pct/.test(f))return pct(v);
+  return (+v.toFixed(2)).toString();
+}
+var W=720,H=320,mL=46,mR=118,mT=14,mB=34;
+function X(k,n){return mL+(W-mL-mR)*k/n;}
+function Yp(s){return mT+(H-mT-mB)*(1-s);}
+function path(pts){return pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}).join('');}
+function renderChart(Y){
+  var n=Y.length,s='',i;
+  for(i=0;i<=4;i++){var yy=Yp(i/4);s+='<line x1="'+mL+'" x2="'+(W-mR)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--line)" stroke-width="1"/><text x="'+(mL-8)+'" y="'+(yy+4)+'" text-anchor="end">'+(i*25)+'%</text>';}
+  for(i=0;i<=n;i++)s+='<text x="'+X(i,n)+'" y="'+(H-12)+'" text-anchor="middle">'+(i===0?'Signing':'End of year '+i)+'</text>';
+  var band=[[X(0,n),Yp(1)]].concat(Y.map(function(y){return [X(y.k,n),Yp(y.hi)];})).concat(Y.slice().reverse().map(function(y){return [X(y.k,n),Yp(y.lo)];}));
+  s+='<path d="'+path(band)+'Z" fill="var(--s1)" opacity=".14"/>';
+  function line(key,color,dash,w){var pts=[[X(0,n),Yp(1)]].concat(Y.filter(function(y){return y[key]!=null;}).map(function(y){return [X(y.k,n),Yp(y[key])];}));
+    return '<path d="'+path(pts)+'" fill="none" stroke="'+color+'" stroke-width="'+(w||2)+'" stroke-linejoin="round" stroke-linecap="round"'+(dash?' stroke-dasharray="5 4"':'')+'/>';}
+  s+=line('sBase','var(--base)',true,1.5);
+  var labels=[];
+  if(pinned){var pn=pinned.years,pp=[[X(0,n),Yp(1)]];pn.forEach(function(y){if(y.k<=n)pp.push([X(y.k,n),Yp(y.sLogit)]);});
+    s+='<path d="'+path(pp)+'" fill="none" stroke="var(--s3)" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>';
+    var lastp=pn[Math.min(pn.length,n)-1];labels.push({y:Yp(lastp.sLogit),x:X(Math.min(pn.length,n),n),t:'Pinned '+pct(lastp.sLogit),c:'var(--s3)'});}
+  s+=line('sGbm','var(--s2)',false,2)+line('sLogit','var(--s1)',false,2.5);
+  Y.forEach(function(y){s+='<rect x="'+(X(y.k,n)-4.5)+'" y="'+(Yp(y.sGbm)-4.5)+'" width="9" height="9" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="'+X(y.k,n)+'" cy="'+Yp(y.sLogit)+'" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>';});
+  var L=Y[n-1];labels.push({y:Yp(L.sLogit),x:X(n,n),t:'Logistic '+pct(L.sLogit),c:'var(--s1)'},{y:Yp(L.sGbm),x:X(n,n),t:'Trees '+pct(L.sGbm),c:'var(--s2)',sq:1});
+  if(L.sBase!=null)labels.push({y:Yp(L.sBase),x:X(n,n),t:'History '+pct(L.sBase),c:'var(--base)'});
+  labels.sort(function(a,b){return a.y-b.y;});
+  for(i=1;i<labels.length;i++)if(labels[i].y-labels[i-1].y<15)labels[i].y=labels[i-1].y+15;
+  var over=labels[labels.length-1].y-(H-mB);if(over>0)labels.forEach(function(l){l.y-=over;});
+  for(i=labels.length-2;i>=0;i--)if(labels[i+1].y-labels[i].y<15)labels[i].y=labels[i+1].y-15;
+  labels.forEach(function(l){s+=(l.sq?'<rect x="'+(l.x+8)+'" y="'+(l.y-4)+'" width="8" height="8" fill="'+l.c+'"/>':'<circle cx="'+(l.x+12)+'" cy="'+(l.y)+'" r="4" fill="'+l.c+'"/>')+'<text x="'+(l.x+20)+'" y="'+(l.y+4)+'" style="fill:var(--ink)">'+l.t+'</text>';});
+  s+='<line id="cross" x1="0" x2="0" y1="'+mT+'" y2="'+(H-mB)+'" stroke="var(--ink3)" stroke-width="1" visibility="hidden"/>';
+  $('chart').innerHTML=s;$('chart')._Y=Y;
+  $('chartdesc').textContent='Line chart of the chance of keeping the full contract terms. '+Y.map(function(y){return 'Through year '+y.k+': logistic model '+pct(y.sLogit)+', boosted trees '+pct(y.sGbm)+(y.sBase!=null?', historical average '+pct(y.sBase):'')+'.';}).join(' ');
+  $('legend').innerHTML='<span><i class="sw" style="--c:var(--s1)"></i>Logistic hazard model (round markers), with 90% range</span><span><i class="sw" style="--c:var(--s2)"></i>Boosted trees (square markers)</span><span><i class="sw dash" style="--c:var(--base)"></i>Historical average for '+sc.yrs+'-year deals</span>'+(pinned?'<span><i class="sw dash" style="--c:var(--s3)"></i>Pinned scenario (logistic)</span>':'');
+}
+var curK=0;
+function hideTip(){$('tip').style.display='none';var c=$('cross');if(c)c.setAttribute('visibility','hidden');curK=0;}
+function hover(ev){
+  var svg=$('chart'),Y=svg._Y;if(!Y)return;var r=svg.getBoundingClientRect(),n=Y.length,x=(ev.clientX-r.left)/r.width*W;
+  showYear(Math.round((x-mL)/((W-mL-mR)/n)));
+}
+function showYear(k){
+  var svg=$('chart'),Y=svg._Y;if(!Y)return;var r=svg.getBoundingClientRect(),n=Y.length;
+  k=Math.max(1,Math.min(n,k));curK=k;var y=Y[k-1],cx=X(k,n);
+  var c=$('cross');c.setAttribute('x1',cx);c.setAttribute('x2',cx);c.setAttribute('visibility','visible');
+  var t=$('tip');t.innerHTML='<b>Through year '+k+'</b><div><span>Logistic</span><span>'+pct(y.sLogit,1)+'</span></div><div><span>90% range</span><span>'+pct(y.lo)+' to '+pct(y.hi)+'</span></div><div><span>Boosted trees</span><span>'+pct(y.sGbm,1)+'</span></div>'+(y.sBase!=null?'<div><span>History</span><span>'+pct(y.sBase,1)+'</span></div>':'')+(pinned&&pinned.years[k-1]?'<div><span>Pinned</span><span>'+pct(pinned.years[k-1].sLogit,1)+'</span></div>':'')+'<div><span>Risk in year</span><span>'+pct(y.hLogit,1)+'</span></div>';
+  t.style.display='block';var px=cx/W*r.width;t.style.left=Math.min(r.width-200,Math.max(0,px+12))+'px';t.style.top='8px';
+}
+function renderTable(Y){
+  var h='<thead><tr><th scope="col">Contract year</th><th scope="col">Cap hit</th><th scope="col">Dead money</th><th scope="col">Cap saved by release</th><th scope="col">Risk of terminal event in year</th><th scope="col">Full terms kept through year</th><th scope="col">90% range</th><th scope="col">Boosted trees</th><th scope="col">Historical average</th></tr></thead><tbody>';
+  Y.forEach(function(y){var c=sc.cap[y.k-1],d=sc.dead[y.k-1];
+    h+='<tr><th scope="row">Year '+y.k+'</th><td>'+money(c)+'</td><td>'+money(d)+'</td><td>'+money(c-d)+'</td><td><i class="hbar" aria-hidden="true" style="width:'+Math.round(60*y.hLogit)+'px"></i>'+pct(y.hLogit)+'</td><td><b>'+pct(y.sLogit)+'</b></td><td>'+pct(y.lo)+' to '+pct(y.hi)+'</td><td>'+pct(y.sGbm)+'</td><td>'+(y.sBase!=null?pct(y.sBase)+' <span class="hint">(n='+y.base.n+')</span>':'no data')+'</td></tr>';});
+  $('yeartable').innerHTML='<caption class="vh">Estimates for each contract year</caption>'+h+'</tbody>';
+}
+function renderValue(p){
+  var tot=p.total,g=sc.dead[0];
+  $('value').innerHTML='<div class="scroll"><table><caption class="vh">Headline and risk-adjusted contract value</caption><thead><tr><th scope="col"><span class="vh">Measure</span></th><th scope="col">Amount</th><th scope="col">Share of headline</th></tr></thead><tbody>'+
+    '<tr><th scope="row">Headline value (sum of cap hits)</th><td>'+money(tot)+'</td><td>100%</td></tr>'+
+    '<tr><th scope="row">Dead money at signing (year 1)</th><td>'+money(g)+'</td><td>'+pct(g/tot)+'</td></tr>'+
+    '<tr><th scope="row"><b>Risk-adjusted value, logistic model</b></th><td><b>'+money(p.evLogit)+'</b></td><td><b>'+pct(p.evLogit/tot)+'</b></td></tr>'+
+    '<tr><th scope="row">90% range</th><td>'+money(p.evLo)+' to '+money(p.evHi)+'</td><td>'+pct(p.evLo/tot)+' to '+pct(p.evHi/tot)+'</td></tr>'+
+    '<tr><th scope="row">Risk-adjusted value, boosted trees</th><td>'+money(p.evGbm)+'</td><td>'+pct(p.evGbm/tot)+'</td></tr>'+
+    (pinned?'<tr><th scope="row">Pinned scenario, logistic model</th><td>'+money(pinned.evLogit)+'</td><td>'+pct(pinned.evLogit/pinned.total)+' of '+money(pinned.total)+'</td></tr>':'')+
+    '</tbody></table></div><p class="hint" style="margin-top:8px">Credits the player with earlier years\' cap hits plus that year\'s dead money if a terminal event comes before a year is paid, and the full total if he completes the deal. A cap-accounting approximation. See Method and data.</p>';
+}
+function renderDrivers(){
+  var d=Engine.drivers(M,sc,drvK),map={};d.forEach(function(x){map[x.name]=x.value;});
+  var rows=GROUPS.map(function(g){return {label:g[0],v:g[1].reduce(function(a,f){return a+(map[f]||0);},0)};});
+  var mx=Math.max(0.5,Math.max.apply(null,rows.map(function(r){return Math.abs(r.v);})));
+  rows.sort(function(a,b){return Math.abs(b.v)-Math.abs(a.v);});
+  $('drivers').innerHTML=rows.map(function(r){var w=50*Math.abs(r.v)/mx;
+    return '<div>'+r.label+'</div><div class="track" aria-hidden="true"><div class="bar '+(r.v>=0?'up':'down')+'" style="left:'+(r.v>=0?50:50-w)+'%;width:'+w+'%"></div></div><div class="val">'+(Math.abs(r.v)<0.005?'no change':(r.v>0?'raises ':'lowers ')+(r.v>0?'+':'−')+Math.abs(r.v).toFixed(2))+'</div>';}).join('');
+  [].forEach.call($('drvyear').children,function(b){b.setAttribute('aria-pressed',String(+b.dataset.k===drvK));});
+}
+
+/* ---------- static evidence tables ---------- */
+function renderEvidence(){
+  var cv=M.cv,h='<thead><tr><th scope="col">Through year</th><th scope="col">Contracts</th><th scope="col">Observed survival</th><th scope="col">Brier: history</th><th scope="col">Brier: logistic</th><th scope="col">Brier: trees</th><th scope="col">AUC: history</th><th scope="col">AUC: logistic</th><th scope="col">AUC: trees</th></tr></thead><tbody>';
+  cv.logit.by_year.forEach(function(r,i){var a=cv.life.by_year[i],g=cv.gbm.by_year[i];
+    h+='<tr><th scope="row">Year '+r.k+'</th><td>'+r.n+'</td><td>'+pct(r.observed)+'</td><td>'+a.brier.toFixed(3)+'</td><td>'+r.brier.toFixed(3)+'</td><td>'+g.brier.toFixed(3)+'</td><td>'+a.auc.toFixed(2)+'</td><td>'+r.auc.toFixed(2)+'</td><td>'+g.auc.toFixed(2)+'</td></tr>';});
+  h+='<tr><th scope="row">All contract-years</th><td>'+M.meta.n_contract_years+'</td><td></td><td colspan="3" style="text-align:right">log loss '+cv.life.logloss.toFixed(3)+' / '+cv.logit.logloss.toFixed(3)+' / '+cv.gbm.logloss.toFixed(3)+'</td><td>'+cv.life.auc_hazard.toFixed(2)+'</td><td>'+cv.logit.auc_hazard.toFixed(2)+'</td><td>'+cv.gbm.auc_hazard.toFixed(2)+'</td></tr>';
+  $('cvtable').innerHTML='<caption class="vh">Cross-validated accuracy by contract year for three models</caption>'+h+'</tbody>';
+  var c='<thead><tr><th scope="col">Fifth of contracts</th>';[1,2,3].forEach(function(k){c+='<th scope="col">Year '+k+' predicted</th><th scope="col">Year '+k+' observed</th>';});c+='</tr></thead><tbody>';
+  var nm=['Riskiest fifth','Second','Middle','Fourth','Safest fifth'];
+  for(var b=0;b<5;b++){c+='<tr><th scope="row">'+nm[b]+'</th>';[1,2,3].forEach(function(k){var r=M.calib.filter(function(x){return x.k===k&&x.bin===b;})[0];c+=r?'<td>'+pct(r.pred)+'</td><td>'+pct(r.obs)+'</td>':'<td></td><td></td>';});c+='</tr>';}
+  $('caltable').innerHTML='<caption class="vh">Predicted and observed survival by fifth of contracts</caption>'+c+'</tbody>';
+  var L=M.logit,t='<thead><tr><th scope="col">Input</th><th scope="col">Unit</th><th scope="col">Odds ratio</th><th scope="col">90% interval</th></tr></thead><tbody>';
+  L.names.forEach(function(nme,i){if(nme==='intercept')return;var col=L.boot.map(function(b){return b[i];}).sort(function(a,b){return a-b;});
+    var lo=col[Math.floor(0.05*(col.length-1))],hi=col[Math.ceil(0.95*(col.length-1))];
+    var lab=FLAB[nme]||(nme.indexOf('pos_')===0?POS[nme.slice(4)]:'Contract year '+nme.slice(1));
+    if(/_k$/.test(nme))lab+=', that year';
+    var unit=UNIT[nme]||'vs defensive back';var clear=(lo>0||hi<0);
+    t+='<tr><th scope="row">'+lab+(clear?' <span class="pill">interval excludes 1</span>':'')+'</th><td>'+unit+'</td><td>'+Math.exp(L.coef[i]).toFixed(2)+'</td><td>'+Math.exp(lo).toFixed(2)+' to '+Math.exp(hi).toFixed(2)+'</td></tr>';});
+  $('coeftable').innerHTML='<caption class="vh">Odds ratios for each model input</caption>'+t+'</tbody>';
+  $('repro').innerHTML='Fitted on '+M.meta.n_contracts+' contracts from '+M.meta.n_players+' players: '+M.meta.n_contract_years+' contract-years and '+M.meta.n_releases+' terminal events. All random seeds are fixed, so re-running <code>analysis.py</code> on the same file with scikit-learn '+M.meta.sklearn+' reproduces <code>model.json</code> exactly. This page evaluates that file in the browser, and its output was checked against the Python model for every contract-year in the data.';
+}
+
+/* ---------- wiring ---------- */
+function loadContract(c){sc=fromContract(c);loadedFrom=c;$('pick').value=String(C.filter(function(x){return x.yrs<=5;}).indexOf(c));filled={};$('capyear').value='';drvK=Math.min(2,sc.yrs);writeForm();render();}
+function init(){
+  $('grp').innerHTML=M.pos_levels.map(function(p){return '<option value="'+p+'">'+POS[p]+' · '+M.pos_n[p]+' contracts</option>';}).join('');
+  $('draft').innerHTML=M.draft_levels.map(function(d){return '<option value="'+d+'">'+DRAFT[d]+'</option>';}).join('');
+  $('yrs').innerHTML=[2,3,4,5].map(function(y){return '<button type="button" data-y="'+y+'">'+y+'</button>';}).join('');
+  var usable=C.filter(function(c){return c.yrs<=5;});
+  $('pick').innerHTML='<option value="">Choose a contract…</option>'+usable.map(function(c,i){return '<option value="'+i+'">'+esc(c.name+' · '+c.pos+' · '+c.year+' '+c.team+' · '+c.yrs+' years')+'</option>';}).join('');
+  $('pick').addEventListener('change',function(){var c=usable[+this.value];if(this.value!==''&&c)loadContract(c);});
+  $('inputs').addEventListener('input',function(e){if(e.target.id==='pick'||e.target.id==='capyear'||/^qb_/.test(e.target.id))return;loadedFrom=null;readForm();render();});
+  $('inputs').addEventListener('submit',function(e){e.preventDefault();});
+  $('yrs').addEventListener('click',function(e){var y=+e.target.dataset.y;if(!y)return;loadedFrom=null;readForm();setYears(y);render();});
+  $('drvyear').addEventListener('click',function(e){var k=+e.target.dataset.k;if(!k)return;drvK=k;renderDrivers();});
+  $('qb_go').addEventListener('click',function(){var T=Math.max(0,num('qb_total',0))*1e6,B=Math.min(T,Math.max(0,num('qb_bonus',0))*1e6),g=+$('qb_g').value,n=sc.yrs,base=(T-B)/n;
+    if(!(T>0))return;for(var k=1;k<=n;k++){sc.cap[k-1]=base+B/n;sc.dead[k-1]=B*(n-k+1)/n+base*Math.max(0,g-k+1);}
+    sc.bonus=B;delete filled['contract shape'];loadedFrom=null;writeForm();render();});
+  $('capyear').innerHTML='<option value="">Choose…</option>'+Object.keys(P.caps).sort().reverse().map(function(y){return '<option value="'+y+'">'+y+' · $'+P.caps[y]+'M'+(+y>2018?' (outside the data)':'')+'</option>';}).join('');
+  $('capyear').addEventListener('change',function(){if(!this.value)return;readForm();sc.sal_cap=P.caps[this.value]*1e6;loadedFrom=null;$('sal_cap').value=P.caps[this.value];render();});
+  $('inputs').addEventListener('click',function(e){var i=e.target.dataset?e.target.dataset.tr:undefined;if(i===undefined)return;readForm();var t=P.track[sc.grp];
+    ['av_prior','av_lt','app_prior','app_lt','gs_prior','gs_lt'].forEach(function(k){sc[k]=t[k][+i];});
+    filled['track record ('+['low','typical','high'][+i]+')']=1;Object.keys(filled).forEach(function(k){if(/^track/.test(k)&&k.indexOf(['low','typical','high'][+i])<0)delete filled[k];});
+    loadedFrom=null;writeForm();render();});
+  $('ctxfill').addEventListener('click',function(){readForm();sc.prior_pct=P.context.prior_pct;sc.from_start=P.context.from_start;filled['team win % and signing day']=1;loadedFrom=null;writeForm();render();});
+  $('qb_typ').addEventListener('click',function(){var T=Math.max(0,num('qb_total',0))*1e6,n=sc.yrs,sh=P.shape[n];if(!(T>0))return;
+    for(var k=0;k<n;k++){sc.cap[k]=T*sh.cap_share[k];sc.dead[k]=sc.cap[k]*sh.dead_ratio[k];}
+    sc.bonus=T*sh.bonus_share;filled['contract shape']=1;loadedFrom=null;writeForm();render();});
+  $('pin').addEventListener('click',function(){pinned=Engine.predict(M,sc);$('unpin').hidden=false;render();say('Scenario pinned. Change inputs to compare.');});
+  $('unpin').addEventListener('click',function(){pinned=null;this.hidden=true;render();$('pin').focus();say('Pin removed.');});
+  $('copy').addEventListener('click',function(){var Y=Engine.predict(M,sc).years,rows=[['Year','Cap hit','Dead money','Terminal-event risk (logistic)','Full terms kept through (logistic)','Low 90%','High 90%','Full terms kept through (trees)','Historical average']];
+    Y.forEach(function(y){rows.push([y.k,Math.round(sc.cap[y.k-1]),Math.round(sc.dead[y.k-1]),y.hLogit.toFixed(4),y.sLogit.toFixed(4),y.lo.toFixed(4),y.hi.toFixed(4),y.sGbm.toFixed(4),y.sBase!=null?y.sBase.toFixed(4):'']);});
+    var txt=rows.map(function(r){return r.join('\t');}).join('\n'),done=function(m){$('copied').textContent=m;setTimeout(function(){$('copied').textContent='';},2500);};
+    try{navigator.clipboard.writeText(txt).then(function(){done('Copied. Paste into a spreadsheet.');},function(){done('Copying is blocked in this view.');});}catch(e){done('Copying is blocked in this view.');}});
+  $('chart').addEventListener('mousemove',hover);$('chart').addEventListener('touchstart',function(e){hover(e.touches[0]);},{passive:true});
+  $('chart').addEventListener('mouseleave',hideTip);$('chart').addEventListener('blur',hideTip);
+  $('chart').addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();showYear((curK||0)+(e.key==='ArrowRight'?1:(curK?-1:1)));var y=this._Y[curK-1];say('Through year '+curK+': logistic '+pct(y.sLogit)+', range '+pct(y.lo)+' to '+pct(y.hi)+', boosted trees '+pct(y.sGbm)+'.');}else if(e.key==='Escape'){hideTip();}});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')hideTip();});
+  renderEvidence();
+  var start=usable.filter(function(c){return c.name==='Calais Campbell';})[0]||usable[0];
+  ['estimate','evidence','method'].forEach(function(id){$(id).hidden=false;});$('status').hidden=true;
+  loadContract(start);ready=true;
+}
+Promise.all(['model.json','contracts.json','presets.json'].map(function(u){return fetch(u).then(function(r){return r.json();});}))
+  .then(function(a){M=a[0];C=a[1];P=a[2];init();})
+  .catch(function(e){$('status').textContent='The model files did not load ('+e.message+'). Reload the page to try again.';});
+})();
+</script>
+</body>
+</html>
